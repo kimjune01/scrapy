@@ -18,6 +18,7 @@ from scrapy.utils.log import (
     TopLevelFormatter,
     failure_to_exc_info,
 )
+from scrapy import Spider
 from scrapy.utils.test import get_crawler
 from tests.spiders import LogSpider
 
@@ -107,6 +108,34 @@ class TestLogCounterHandler:
         logger.debug("test log msg")
         assert crawler.stats
         assert crawler.stats.get_value("log_count/INFO") is None
+
+    def test_counts_own_crawler_logs(self, crawler: Crawler, logger: logging.Logger) -> None:
+        """Log records with spider from this crawler should be counted."""
+        spider = Spider("test_spider")
+        spider.crawler = crawler
+        crawler.spider = spider
+        logger.error("own crawler log", extra={"spider": spider})
+        assert crawler.stats
+        assert crawler.stats.get_value("log_count/ERROR") == 1
+
+    def test_ignores_other_crawler_logs(self, crawler: Crawler, logger: logging.Logger) -> None:
+        """Log records with spider from a different crawler should NOT be counted.
+
+        See https://github.com/scrapy/scrapy/issues/1362
+        """
+        other_crawler = get_crawler(settings_dict={"LOG_LEVEL": "WARNING"})
+        other_spider = Spider("other_spider")
+        other_spider.crawler = other_crawler
+        other_crawler.spider = other_spider
+        logger.error("other crawler log", extra={"spider": other_spider})
+        assert crawler.stats
+        assert crawler.stats.get_value("log_count/ERROR") is None
+
+    def test_counts_logs_without_spider(self, crawler: Crawler, logger: logging.Logger) -> None:
+        """Log records without spider extra (e.g. third-party libs) should still be counted."""
+        logger.error("log without spider extra")
+        assert crawler.stats
+        assert crawler.stats.get_value("log_count/ERROR") == 1
 
 
 class TestStreamLogger:
