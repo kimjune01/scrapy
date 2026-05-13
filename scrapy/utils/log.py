@@ -237,6 +237,9 @@ class LogCounterHandler(logging.Handler):
         self.crawler: Crawler = crawler
 
     def emit(self, record: logging.LogRecord) -> None:
+        spider = getattr(record, "spider", None)
+        if spider is not None and getattr(spider, "crawler", None) is not self.crawler:
+            return
         sname = f"log_count/{record.levelname}"
         assert self.crawler.stats
         self.crawler.stats.inc_value(sname)
