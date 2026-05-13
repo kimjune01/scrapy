@@ -97,6 +97,40 @@ class TestRequest:
         r = self.request_class(url="http://www.scrapy.org/path")
         assert r.url == "http://www.scrapy.org/path"
 
+    def test_url_empty_path_with_query(self):
+        """URL with empty path and query params should get '/' inserted.
+
+        Browsers normalize http://host?q to http://host/?q, and HTTP/1.1
+        requires a non-empty path in the request-target (RFC 7230 5.3.1).
+        See https://github.com/scrapy/scrapy/issues/6574
+        """
+        r = self.request_class(url="http://127.0.0.1:9000?url=test")
+        assert r.url == "http://127.0.0.1:9000/?url=test"
+
+        r = self.request_class(url="http://example.com?q=1&r=2")
+        assert r.url == "http://example.com/?q=1&r=2"
+
+        r = self.request_class(url="https://example.com:8080?q=1")
+        assert r.url == "https://example.com:8080/?q=1"
+
+    def test_url_empty_path_with_fragment(self):
+        """URL with empty path and fragment should get '/' inserted."""
+        r = self.request_class(url="http://example.com#frag")
+        assert r.url == "http://example.com/#frag"
+
+    def test_url_empty_path_no_query(self):
+        """URL with empty path and no query/fragment should remain unchanged."""
+        r = self.request_class(url="http://example.com")
+        assert r.url == "http://example.com"
+
+    def test_url_nonempty_path_unchanged(self):
+        """URL with an existing path should not be modified."""
+        r = self.request_class(url="http://example.com/path?q=1")
+        assert r.url == "http://example.com/path?q=1"
+
+        r = self.request_class(url="http://example.com/?q=1")
+        assert r.url == "http://example.com/?q=1"
+
     def test_url_quoting(self):
         r = self.request_class(url="http://www.scrapy.org/blank%20space")
         assert r.url == "http://www.scrapy.org/blank%20space"
