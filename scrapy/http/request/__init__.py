@@ -20,6 +20,8 @@ from typing import (
     overload,
 )
 
+from urllib.parse import urlparse, urlunparse
+
 from w3lib.url import safe_url_string
 
 # a workaround for the docs "more than one target found" problem
@@ -257,6 +259,14 @@ class Request(object_ref):
             raise TypeError(f"Request url must be str, got {type(url).__name__}")
 
         self._url = safe_url_string(url, self.encoding)
+
+        # Normalize empty path to '/' when query or fragment is present.
+        # Browsers do this, and HTTP/1.1 requires a non-empty path in the
+        # request-target (RFC 7230 Section 5.3.1).
+        # See https://github.com/scrapy/scrapy/issues/6574
+        parsed = urlparse(self._url)
+        if not parsed.path and (parsed.query or parsed.fragment):
+            self._url = urlunparse(parsed._replace(path="/"))
 
         if (
             "://" not in self._url
